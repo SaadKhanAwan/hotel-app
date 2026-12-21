@@ -67,7 +67,8 @@ single event loop, with a global rate limiter that stays under the API's
 
 ```bash
 npm install
-HOTEL_KEY=your_key npm start      # or edit src/config.ts
+cp .env.example .env   # then edit .env and add your key
+npm start
 ```
 
 1. On the interview page, start a practice or final day.
