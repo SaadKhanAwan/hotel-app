@@ -5,7 +5,7 @@ import { HotelEngine } from "./engine.js";
 import { api, sleep } from "./api.js";
 import { CONFIG } from "./config.js";
 import { parseRooms, parseBookings, parseEvents } from "./parse.js";
-import { parseMinutes, fmtMinutes } from "./time.js";
+import { parseMinutes } from "./time.js";
 import { Logger } from "./logger.js";
 import { startServer } from "./server.js";
 

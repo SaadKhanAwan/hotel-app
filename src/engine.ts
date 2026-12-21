@@ -16,13 +16,11 @@ import {
   Happening,
   Snapshot,
 } from "./types.js";
-import { parseRooms, parseBookings, parseEvents } from "./parse.js";
 import { analyzeMessage, parseComment, replyTextFor, CommentPrefs } from "./classify.js";
 import { parseNotice } from "./notice.js";
 import { Logger } from "./logger.js";
 
 const STATE_FILE = "run-state.json";
-const LOG_FILE = "hotel.log";
 
 function errMsg(raw: unknown): string {
   if (raw && typeof raw === "object" && "error" in (raw as Record<string, unknown>)) {
@@ -612,8 +610,9 @@ export class HotelEngine {
     this.warn(`🛎  NOTICE (deadline ${fmtMinutes(n.deadline)}): ${n.text}`);
 
     // Block the affected rooms from new assignments while the constraint lasts.
-    if (p.rooms.length && n.deadline != null) {
-      const until = n.deadline + (p.keepEmptyMinutes ?? 60);
+    if (p.rooms.length && (p.move || p.clean || p.evacuate)) {
+      const base = n.deadline ?? this.now + 120;
+      const until = base + (p.keepEmptyMinutes ?? 60);
       for (const room of p.rooms) {
         this.blockedUntil.set(room, Math.max(this.blockedUntil.get(room) ?? 0, until));
       }
@@ -824,7 +823,6 @@ export class HotelEngine {
       .sort((a, b) => a.room - b.room)
       .map((r) => {
         const bid = this.roomBookedBy.get(r.room);
-        const bk = bid ? this.bookings.get(bid) : undefined;
         return {
           room: r.room,
           floor: r.floor,

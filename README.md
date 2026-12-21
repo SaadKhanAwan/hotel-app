@@ -70,7 +70,39 @@ npm install
 HOTEL_KEY=your_key npm start      # or edit src/config.ts
 ```
 
-Start a practice/final day on the interview page first, then launch the runner.
+1. On the interview page, start a practice or final day.
+2. Run `npm start` (or `HOTEL_KEY=… npm start`).
+3. Open **http://localhost:8080** for the live animated dashboard.
+4. Watch the terminal / `hotel.log`; the day finishes automatically.
+
+> The runner re-syncs on every start (full event replay + live room/booking
+> state), so you can restart it mid-day safely.
+
+## Manual intervention (`commands.jsonl`)
+
+The final day includes an unexpected notice around the middle. If the
+heuristic notice handler can't cover it, you can hand-drive the API while the
+day runs by appending one JSON command per line to `commands.jsonl` (the runner
+polls it every loop):
+
+```json
+{"action":"assign","booking_id":"B1234","room":304}
+{"action":"clean","room":304}
+{"action":"repair","room":304}
+{"action":"reply","message_id":"M100","text":"…","topics":["refund"],"escalate":true}
+```
+
+Each line is processed once, in order. Any notice text is also logged loudly
+(with its parsed deadline + rooms) so a human can spot it immediately.
+
+## Self-test
+
+```bash
+npm run test   # or: npx tsx scripts/selftest.ts
+```
+
+Verifies parsers, comment/message classifiers and notice parsing against real
+captured API shapes.
 
 ## Real business problem
 

@@ -49,7 +49,7 @@ export function parseComment(comment: string | null | undefined): CommentPrefs {
     prefs.floorMax = Math.min(prefs.floorMax ?? 99, 2);
   }
 
-  if (/((?:bigger|larger)\s+bed)|(bigger|larger)\s+than|need.{0,20}(?:bigger|larger)|(?:bigger|larger)\s+room|upgrade/.test(t)) {
+  if (/((?:bigger|larger)\s+bed)|(bigger|larger)\s+than|need.{0,20}(?:bigger|larger)|(?:bigger|larger)\s+room|upgrade|cot|crib|baby\s+bed|extra\s+bed|sofa\s+bed/.test(t)) {
     prefs.needBigger = true;
   }
 
@@ -57,7 +57,7 @@ export function parseComment(comment: string | null | undefined): CommentPrefs {
     prefs.preferBigger = true;
   }
 
-  if (/noise|noisy|quiet|silent|light\s+sleeper|street|keeps?\s+me\s+awake/.test(t)) {
+  if (/noise|noisy|quiet|silent|light\s+sleeper|street|keeps?\s+me\s+awake|away\s+from\s+(?:the\s+)?(?:elevator|lift)|no\s+(?:street\s+)?noise/.test(t)) {
     prefs.quiet = true;
   }
 

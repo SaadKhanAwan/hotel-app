@@ -93,5 +93,13 @@ check("notice rooms", notice.rooms, [105, 304]);
 check("notice move+clean", [notice.move, notice.clean], [true, true]);
 check("notice keepEmpty 60", notice.keepEmptyMinutes, 60);
 
+const floorNotice = parseNotice("The water is off on floor 3, please move everyone out.");
+check("notice floor expand", floorNotice.rooms.sort(), [301, 302, 303, 304, 305]);
+check("notice floor move", floorNotice.move, true);
+
+const allNotice = parseNotice("Fire drill: everyone must evacuate the hotel now.");
+check("notice all rooms", allNotice.rooms.length, 20);
+check("notice evacuate", allNotice.evacuate, true);
+
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);
 process.exit(fails === 0 ? 0 : 1);

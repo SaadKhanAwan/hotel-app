@@ -41,11 +41,29 @@ export function parseNotice(text: string): ParsedNotice {
   const t = text.toLowerCase();
   const { absolute, relative } = parseDeadline(text);
 
-  // All room numbers (1xx–4xx).
+  // All explicit room numbers (1xx–4xx).
   const rooms = Array.from(text.matchAll(/\b([1-4]0[1-5])\b/g), (m) => parseInt(m[1], 10));
 
-  const move = /(move|relocate|switch|transfer|empty|vacate|clear)/.test(t);
-  const clean = /(clean|housekeep|turnover|turn down|tidy)/.test(t);
+  // Floor-level instructions: "3rd floor", "3 floor", "floor 3", "floors 2 and 3".
+  const floors = new Set<number>();
+  for (const m of text.matchAll(/\b([1-4])(?:st|nd|rd|th)?\s*floor\b/gi)) floors.add(parseInt(m[1], 10));
+  for (const m of text.matchAll(/\bfloors?\s+([1-4])\b/gi)) floors.add(parseInt(m[1], 10));
+  const expandedRooms = new Set(rooms);
+  for (const f of floors) {
+    for (let r = 1; r <= 5; r++) expandedRooms.add(f * 100 + r);
+  }
+
+  // Whole-hotel scope (only when no specific floor/room is named).
+  const hasScope = rooms.length > 0 || floors.size > 0;
+  const allRooms =
+    !hasScope &&
+    /(all rooms|every room|whole hotel|entire hotel|all guests|everyone|evacuat)/.test(t);
+  const finalRooms = allRooms
+    ? Array.from({ length: 20 }, (_, i) => 100 + Math.floor(i / 5) * 100 + (i % 5) + 1)
+    : [...expandedRooms];
+
+  const move = /(move|relocate|switch|transfer|empty|vacate|clear|evacuat)/.test(t);
+  const clean = /(clean|housekeep|turnover|turn down|tidy|deep.?clean)/.test(t);
   const repair = /(repair|fix|broken|maintenance|plumber|electrician|engineer)/.test(t);
   const evacuate = /(evacuat|fire alarm|\bfire\b|everyone (out|leave)|all guests out)/.test(t);
   const refund = /(refund|money back|compensat|reimburse)/.test(t);
@@ -58,5 +76,5 @@ export function parseNotice(text: string): ParsedNotice {
     keepEmptyMinutes = num * (keep[2].toLowerCase().startsWith("h") ? 60 : 1);
   }
 
-  return { deadlineAbsolute: absolute, deadlineRelative: relative, rooms, move, clean, repair, evacuate, refund, keepEmptyMinutes, raw: text };
+  return { deadlineAbsolute: absolute, deadlineRelative: relative, rooms: finalRooms, move, clean, repair, evacuate, refund, keepEmptyMinutes, raw: text };
 }
