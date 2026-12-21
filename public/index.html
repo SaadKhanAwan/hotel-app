@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hotel Runner — Live Operations</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🏨</span>
+      <div>
+        <h1>Azzurro Hotel</h1>
+        <p class="subtitle">Autonomous operations agent — live</p>
+      </div>
+    </div>
+    <div class="clock">
+      <div class="time" id="clock">06:00</div>
+      <div class="daylabel">hotel time</div>
+    </div>
+    <div class="stats" id="stats">
+      <div class="stat"><span class="v" id="st-assigned">0</span><span class="k">assigned</span></div>
+      <div class="stat"><span class="v" id="st-replied">0</span><span class="k">replies</span></div>
+      <div class="stat"><span class="v" id="st-cleaned">0</span><span class="k">cleaned</span></div>
+      <div class="stat"><span class="v" id="st-repaired">0</span><span class="k">repairs</span></div>
+    </div>
+    <div class="legend">
+      <span class="lg"><i class="dot s"></i>single</span>
+      <span class="lg"><i class="dot d"></i>double</span>
+      <span class="lg"><i class="dot f"></i>family</span>
+      <span class="lg"><i class="dot clean"></i>clean</span>
+      <span class="lg"><i class="dot dirty"></i>dirty</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main class="stage">
+      <canvas id="hotel" width="1200" height="720"></canvas>
+      <div class="toasts" id="toasts"></div>
+    </main>
+
+    <aside class="panel">
+      <section class="card notices" id="notices"></section>
+      <section class="card">
+        <h2>Guest messages</h2>
+        <div id="messages" class="messages"></div>
+      </section>
+      <section class="card logcard">
+        <h2>Activity log</h2>
+        <div id="log" class="log"></div>
+      </section>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

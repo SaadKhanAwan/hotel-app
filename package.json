@@ -1,0 +1,15 @@
+{
+  "name": "hotel-runner",
+  "version": "1.0.0",
+  "description": "Autonomous hotel management agent for the Azzurro Hotels API challenge",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "practice": "tsx src/main.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}

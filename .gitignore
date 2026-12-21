@@ -1,0 +1,5 @@
+node_modules/
+hotel.log
+run-state.json
+commands.jsonl
+.DS_Store
