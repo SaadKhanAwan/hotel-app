@@ -6,6 +6,7 @@ export interface CommentPrefs {
   floorMin: number | null; // must be on this floor or higher
   floorMax: number | null; // must be on this floor or lower
   needBigger: boolean; // must be bigger than booked (e.g. "bigger bed")
+  stepFreeCancelled: boolean; // comment says the stairs/step-free concern is resolved
   quiet: boolean; // prefer a high/quiet floor
   preferBigger: boolean; // prefer more space (children / "spacious")
   adjacentKey: string | null; // place near other bookings in the group
@@ -17,6 +18,7 @@ export function parseComment(comment: string | null | undefined): CommentPrefs {
     floorMin: null,
     floorMax: null,
     needBigger: false,
+    stepFreeCancelled: false,
     quiet: false,
     preferBigger: false,
     adjacentKey: null,
@@ -28,6 +30,11 @@ export function parseComment(comment: string | null | undefined): CommentPrefs {
     prefs.groundFloor = true;
   }
 
+  // Comment explicitly retracts a stairs/step-free requirement.
+  if (/(ignore|forget|disregard|never mind).{0,30}(stair|ground|wheelchair|accessible|step)|(stair|knee|leg).{0,30}(fine|okay|ok\b|resolved|better|healed|recovered|no longer)|no longer.{0,30}(stair|ground|accessible|wheelchair)|don'?t need.{0,30}(stair|ground)/.test(t)) {
+    prefs.stepFreeCancelled = true;
+  }
+
   const min1 = t.match(/(\d+)(?:st|nd|rd|th)?\s*floor\s+or\s+(higher|above)/);
   const min2 = t.match(/at\s+least\s+(?:the\s+)?(\d+)(?:st|nd|rd|th)?\s*floor/);
   const min3 = t.match(/not\s+below\s+(?:the\s+)?(\d+)(?:st|nd|rd|th)?\s*floor/);
@@ -35,6 +42,10 @@ export function parseComment(comment: string | null | undefined): CommentPrefs {
   const min5 = t.match(/floor\s+(\d+)(?:st|nd|rd|th)?\s+or\s+(higher|above)/);
   const minN = min1?.[1] ?? min2?.[1] ?? min3?.[1] ?? min4?.[1] ?? min5?.[1];
   if (minN) prefs.floorMin = parseInt(minN, 10);
+  // "top half of the building" / "upper floors" -> floor 3 or 4.
+  if (/top\s+half|upper\s+half|top\s+two|upper\s+floors?|top\s+floors?|highest|top\s+of\s+the\s+building/.test(t)) {
+    prefs.floorMin = Math.max(prefs.floorMin ?? 0, 3);
+  }
 
   const max1 = t.match(/nothing\s+above\s+(?:the\s+)?(\d+)(?:st|nd|rd|th)?\s*floor/);
   const max2 = t.match(/(?:no|not)\s+(?:higher|above)\s+than\s+(?:the\s+)?(\d+)(?:st|nd|rd|th)?\s*floor/);
@@ -44,8 +55,14 @@ export function parseComment(comment: string | null | undefined): CommentPrefs {
   const max6 = t.match(/floor\s+(\d+)(?:st|nd|rd|th)?\s+or\s+(lower|below)/);
   const maxN = max1?.[1] ?? max2?.[1] ?? max3?.[1] ?? max4?.[1] ?? max5?.[1] ?? max6?.[1];
   if (maxN) prefs.floorMax = parseInt(maxN, 10);
+  // "two lowest levels" / "bottom half" -> floors 1–2; "lowest level" -> floor 1.
+  if (/two\s+lowest|bottom\s+half|lower\s+half|lowest\s+two/.test(t)) {
+    prefs.floorMax = Math.min(prefs.floorMax ?? 99, 2);
+  } else if (/lowest\s+(level|floor)|bottom\s+floor|ground\s+level/.test(t)) {
+    prefs.floorMax = Math.min(prefs.floorMax ?? 99, 1);
+  }
 
-  if (/(scared|afraid|fear|nervous|hate|terrified).{0,20}heights|\bheights\b.{0,20}(scared|afraid|fear)/.test(t)) {
+  if (/(scared|afraid|fear|nervous|hate|terrified|panic).{0,20}(heights|looking\s+down|looks\s+down)|\bheights\b.{0,20}(scared|afraid|fear)/.test(t)) {
     prefs.floorMax = Math.min(prefs.floorMax ?? 99, 2);
   }
 
@@ -86,20 +103,26 @@ export function analyzeMessage(text: string): MessageAnalysis {
     if (/refund|money back|compensat|reimburse/i.test(t)) topics.push("refund");
   }
 
-  // Safety (EN + ES).
-  if (/(hurt|injur|injured|fell|fall\b|slipped|slippery|broke.*(leg|arm|bone)|bleed|danger|fire|smoke|gas\b|emergency|ambulance|not safe|unsafe|electroc|electric shock|shock|burn|trapped|stuck in|collapsed|explosion|leak.*gas|accident|herido|sangre|incendio|fuego|emergencia|ambulancia|ca[ií]do|peligro)/.test(t)) {
+  // Safety (EN + ES). Note: plain "accident" is excluded — "stuck behind an
+  // accident on the motorway" is a late arrival, not an injury.
+  if (/(hurt|injur|injured|fell|fall\b|slipped|slippery|broke.*(leg|arm|bone)|bleed|danger|fire|smoke|gas\b|emergency|ambulance|not safe|unsafe|electroc|electric shock|shock|burn|trapped|stuck in|collapsed|explosion|leak.*gas|herido|sangre|incendio|fuego|emergencia|ambulancia|ca[ií]do|peligro)/.test(t)) {
     topics.push("safety");
   }
-  // Refund.
-  if (/(refund|money back|compensat|discount|credit|reimburse|pay.*back|charge me|reduce.*(bill|price)|back my money|partial refund|wrote off|reembolso|devoluci[oó]n)/.test(t)) {
+  // Refund (skip when the guest says the matter is already resolved / "not a complaint").
+  const refundResolved = /not a complaint|no complaint|not asking|not requesting|not a request|already (came|received|got|sorted|resolved|processed|paid|went through)|refund.{0,25}(came|received|sorted|resolved|processed|went through)|came through|no longer (need|want)/.test(t);
+  if (!refundResolved && /(refund|money back|compensat|discount|credit|reimburse|pay.*back|charge me|reduce.*(bill|price)|back my money|partial refund|wrote off|shouldn'?t (have to )?pay|shouldn'?t be charged|don'?t think we should pay|expect a refund|waive the|reembolso|devoluci[oó]n)/.test(t)) {
     if (!topics.includes("refund")) topics.push("refund");
   }
   // Room problem (EN + ES). Note: "break(?!fast)" avoids matching "breakfast".
-  if (/(break(?!fast)|broken|not working|doesn'?t work|isn'?t working|stopped working|out of order|leak|flood|no hot water|cold water|no water|water.*not|no power|power cut|no electric|electricity|light.*(out|broken)|(tv|television|ac|air.?con|air conditioning|heating|heater|fridge|minibar|lock|door|shower|toilet|sink|wifi|internet|window|kettle|hairdryer|bathroom).*(broken|not working|issue|problem|fault|leak)|(fix|repair|maintenance).*(needed|required|please)|clogged|blocked|no funciona|no sirve|roto|rota|averiad|descompuest|arreglar|reparar|fuga|gotea|sin agua|sin luz|sin electricidad|ducha)/.test(t)) {
+  if (/(break(?!fast)|broken|not working|doesn'?t work|isn'?t working|stopped working|out of order|leak|flood|dripping|flickering|no hot water|cold water|no water|water.*not|no power|power cut|no electric|electricity|light.*(out|broken)|(tv|television|ac|air.?con|air conditioning|heating|heater|fridge|minibar|lock|door|shower|toilet|sink|wifi|internet|window|kettle|hairdryer|bathroom).*(broken|not working|issue|problem|fault|leak)|(fix|repair|maintenance).*(needed|required|please)|clogged|blocked|no funciona|no sirve|roto|rota|averiad|descompuest|arreglar|reparar|fuga|gotea|sin agua|sin luz|sin electricidad|ducha)/.test(t)) {
     topics.push("room_problem");
   }
+  // Room problem — Hindi/Urdu ("lock nahi ho raha" = lock not working, etc.).
+  if (/nahi\s+(ho|chal|kaam)\s+rah[ai]|kharab|tuta|tuti|darwaza|khidki|paani|\bpani\b|lock\s+nahi|band\s+nahi|beh\s+raha/.test(t)) {
+    if (!topics.includes("room_problem")) topics.push("room_problem");
+  }
   // Noise.
-  if (/(noise|noisy|loud|music|party|shout|bang|stomping|thin walls|can'?t sleep|ruido|gritando)/.test(t)) {
+  if (/(noise|noisy|loud|music|\bbass\b|upstairs|next door|party|shout|bang|stomping|thin walls|can'?t sleep|woken|woke\s+(me|my|us)|waking|disturb|ruido|gritando)/.test(t)) {
     topics.push("noise");
   }
   // Late arrival.
@@ -107,11 +130,13 @@ export function analyzeMessage(text: string): MessageAnalysis {
     topics.push("late_arrival");
   }
   // Early check-in.
-  if (/(early check.?in|check.?in early|arrive early|early arrival|can i check in)/.test(t)) {
+  if (/(early check.?in|check.?in early|arrive early|early arrival|can i check in|get into the room (sooner|early|before)|check.?in (sooner|early)|sooner than|before check.?in|any earlier|as early as possible)/.test(t)) {
     topics.push("early_checkin");
   }
   // Lost property.
   if (/(lost|left|forgot|forgotten|wallet|phone|passport|keys|jewell?ery|jewelry|left.*(behind|in the room)|missing|can'?t find|olvid[oó]|perd[ií])/.test(t)) {
+    topics.push("lost_property");
+  } else if (/(\bring\b|earring|bracelet|necklace|charger|laptop|umbrella|jacket|\bcoat\b|glasses|sunglasses|scarf|\bhat\b|took (it|them) off|left (my|a|an|it|them)|did.{0,30}find|has anyone|handed (it|them) in|turned (it|them) in)/.test(t)) {
     topics.push("lost_property");
   }
 

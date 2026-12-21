@@ -231,7 +231,7 @@ export class HotelEngine {
             topics: analysis.topics,
             escalate: analysis.escalate,
           });
-          if (analysis.needsRepair && bid) this.enqueueRepair(bid, received);
+          if (analysis.needsRepair && bid && !this.repliedIds.has(mid)) this.enqueueRepair(bid, received);
         }
         break;
       }
@@ -387,7 +387,7 @@ export class HotelEngine {
     if (prefs.needBigger) need += 1;
     const have = ROOM_TYPE_RANK[room.type] ?? 1;
     if (have < need) return false; // too small
-    if (b.step_free || prefs.groundFloor) {
+    if ((b.step_free && !prefs.stepFreeCancelled) || prefs.groundFloor) {
       if (room.floor !== 1) return false;
     }
     if (prefs.floorMin != null && room.floor < prefs.floorMin) return false;
@@ -406,7 +406,7 @@ export class HotelEngine {
     }
     if (prefs.quiet) score += room.floor * 3;
     // Conserve ground-floor rooms for guests who need them.
-    if (!b.step_free && !prefs.groundFloor && room.floor === 1) score -= 6;
+    if (!(b.step_free && !prefs.stepFreeCancelled) && !prefs.groundFloor && room.floor === 1) score -= 6;
     if (room.clean) score += 40;
     else score -= 20;
     return score;
@@ -611,8 +611,10 @@ export class HotelEngine {
 
     // Block the affected rooms from new assignments while the constraint lasts.
     if (p.rooms.length && (p.move || p.clean || p.evacuate)) {
-      const base = n.deadline ?? this.now + 120;
-      const until = base + (p.keepEmptyMinutes ?? 60);
+      // "until tomorrow" / "rest of the day" -> block for the whole day.
+      const wholeDay = /tomorrow|rest of the day|further notice|until (the )?end of (the )?day/.test(n.text);
+      const base = wholeDay ? CONFIG.DAY_END : (n.deadline ?? this.now + 120);
+      const until = wholeDay ? base : base + (p.keepEmptyMinutes ?? 60);
       for (const room of p.rooms) {
         this.blockedUntil.set(room, Math.max(this.blockedUntil.get(room) ?? 0, until));
       }

@@ -41,12 +41,14 @@ async function initialSync(engine: HotelEngine): Promise<void> {
   // Replay all events from the beginning to rebuild state (idempotent).
   let after = 0;
   let guard = 0;
-  while (guard++ < 2000) {
+  while (guard++ < 500) {
     const evRes = await api.events(after);
     updateNow(engine, evRes.hotel_time);
     const { events, next } = parseEvents(evRes.raw);
     for (const e of events) engine.applyEvent(e);
-    if (next == null) break;
+    // Stop when the cursor stops advancing (the API returns next=0 when there
+    // are no events yet, and next=lastSeq once we've consumed everything).
+    if (next == null || events.length === 0 || next <= after) break;
     after = next;
   }
   engine.cursor = after;
